@@ -1,8 +1,12 @@
-# Belanti Putri — Sistem Manajemen Kos
+# Kosku — Sistem Manajemen Kos
 
-Aplikasi web untuk mengelola kos putri **Belanti Putri** (10–20 kamar): data kamar, penghuni, tagihan sewa
-bulanan, pembayaran (termasuk cicilan), kwitansi A4/PDF, pengeluaran, laporan keuangan (PDF/Excel),
-pengingat WhatsApp, riwayat aktivitas, dan backup otomatis.
+Aplikasi web untuk mengelola kos (10–20 kamar), dibuat pertama kali untuk kos putri **Belanti Putri**:
+data kamar, penghuni, tagihan sewa bulanan, pembayaran (termasuk cicilan), kwitansi A4/PDF, pengeluaran,
+laporan keuangan (PDF/Excel), pengingat WhatsApp, riwayat aktivitas, dan backup otomatis.
+
+> Nama kos, alamat, dan logo yang tampil di aplikasi & kwitansi diatur di menu **Pengaturan**.
+> Nama teknis di Docker (`belanti-putri-app`, `belanti-putri-db`, `belanti-putri-backup`) dan nama
+> database (`belanti_putri`) sengaja tidak diubah, agar server yang sudah terpasang tetap cocok.
 
 Antarmuka berbahasa Indonesia, mata uang Rupiah, zona waktu Asia/Jakarta, huruf dan tombol besar agar
 nyaman dipakai pemilik berusia 50+ di HP maupun laptop.
