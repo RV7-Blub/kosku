@@ -1,0 +1,4 @@
+# Skrip shell wajib berakhiran LF agar bisa jalan di Linux/Docker
+*.sh text eol=lf
+*.mjs text eol=lf
+Dockerfile text eol=lf

@@ -1,0 +1,312 @@
+// Skema database Belanti Putri — Sistem Manajemen Kos
+// Semua nilai uang disimpan sebagai bilangan bulat Rupiah (Int), tidak pernah float.
+// Tanggal kalender (tanpa jam) memakai @db.Date; waktu kejadian memakai timestamptz.
+// Catatan keuangan tidak pernah di-cascade-delete (onDelete: Restrict).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  PEMILIK
+  STAF
+}
+
+enum RoomStatus {
+  KOSONG
+  TERISI
+  PERBAIKAN
+  TIDAK_TERSEDIA
+}
+
+enum TenantStatus {
+  AKTIF
+  KELUAR
+}
+
+enum InvoiceStatus {
+  BELUM_DIBAYAR
+  SEBAGIAN
+  LUNAS
+  BATAL
+}
+
+enum PaymentMethod {
+  TUNAI
+  TRANSFER
+  LAINNYA
+}
+
+enum PaymentKind {
+  PEMBAYARAN
+  PEMBATALAN
+}
+
+enum ExpenseCategory {
+  LISTRIK
+  AIR
+  INTERNET
+  KEBERSIHAN
+  PERBAIKAN
+  PEMELIHARAAN
+  PERLENGKAPAN
+  LAINNYA
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(100)
+  username     String    @unique @db.VarChar(50)
+  passwordHash String
+  role         UserRole  @default(PEMILIK)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  sessions          Session[]
+  paymentsRecorded  Payment[]        @relation("PaymentRecordedBy")
+  invoicesCreated   Invoice[]        @relation("InvoiceCreatedBy")
+  invoicesCancelled Invoice[]        @relation("InvoiceCancelledBy")
+  expensesCreated   Expense[]        @relation("ExpenseCreatedBy")
+  expensesDeleted   Expense[]        @relation("ExpenseDeletedBy")
+  rentRatesCreated  TenantRentRate[]
+  activityLogs      ActivityLog[]
+}
+
+model Session {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  userAgent  String?  @db.VarChar(300)
+  ipAddress  String?  @db.VarChar(64)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Room {
+  id          Int        @id @default(autoincrement())
+  number      String     @unique @db.VarChar(20)
+  name        String?    @db.VarChar(100)
+  monthlyRent Int
+  status      RoomStatus @default(KOSONG)
+  description String?
+  notes       String?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  currentTenants Tenant[]
+  occupancies    Occupancy[]
+  invoices       Invoice[]
+
+  @@index([status])
+}
+
+model Tenant {
+  id                    Int          @id @default(autoincrement())
+  fullName              String       @db.VarChar(120)
+  phone                 String       @db.VarChar(20)
+  roomId                Int?
+  room                  Room?        @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  moveInDate            DateTime     @db.Date
+  moveOutDate           DateTime?    @db.Date
+  moveOutNote           String?
+  monthlyRent           Int
+  dueDay                Int
+  deposit               Int?
+  emergencyContactName  String?      @db.VarChar(120)
+  emergencyContactPhone String?      @db.VarChar(20)
+  notes                 String?
+  status                TenantStatus @default(AKTIF)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(3)
+
+  occupancies Occupancy[]
+  rentRates   TenantRentRate[]
+  invoices    Invoice[]
+  payments    Payment[]
+
+  @@index([status])
+  @@index([fullName])
+  @@index([roomId])
+}
+
+// Riwayat harga sewa per penghuni. Harga untuk periode P = baris dengan
+// effectivePeriod terbesar yang <= P. Tagihan lama tidak pernah diubah.
+model TenantRentRate {
+  id              Int      @id @default(autoincrement())
+  tenantId        Int
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  amount          Int
+  effectivePeriod String   @db.Char(7) // YYYY-MM
+  note            String?
+  createdById     Int?
+  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([tenantId, effectivePeriod])
+}
+
+// Riwayat penempatan kamar. Satu kamar hanya boleh punya satu penghuni aktif
+// (endDate IS NULL) — dijaga oleh unique index parsial di migrasi SQL.
+model Occupancy {
+  id        Int       @id @default(autoincrement())
+  tenantId  Int
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  roomId    Int
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  startDate DateTime  @db.Date
+  endDate   DateTime? @db.Date
+  note      String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([roomId])
+}
+
+model Invoice {
+  id                    Int           @id @default(autoincrement())
+  number                String        @unique @db.VarChar(30)
+  tenantId              Int
+  tenant                Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  roomId                Int
+  room                  Room          @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  period                String        @db.Char(7) // YYYY-MM
+  invoiceDate           DateTime      @db.Date
+  dueDate               DateTime      @db.Date
+  rentAmount            Int
+  additionalCharges     Int           @default(0)
+  additionalChargesNote String?       @db.VarChar(200)
+  discount              Int           @default(0)
+  discountNote          String?       @db.VarChar(200)
+  totalAmount           Int
+  amountPaid            Int           @default(0)
+  status                InvoiceStatus @default(BELUM_DIBAYAR)
+  notes                 String?
+  createdById           Int?
+  createdBy             User?         @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  cancelledAt           DateTime?     @db.Timestamptz(3)
+  cancelledById         Int?
+  cancelledBy           User?         @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  cancelReason          String?
+  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+
+  payments Payment[]
+
+  // Unique (tenantId, period) untuk tagihan yang tidak dibatalkan dibuat
+  // sebagai unique index parsial di migrasi SQL.
+  @@index([tenantId, period])
+  @@index([period])
+  @@index([status, dueDate])
+}
+
+// Setiap baris adalah transaksi uang yang benar-benar terjadi.
+// PEMBAYARAN = uang masuk (amount > 0). PEMBATALAN = koreksi (amount < 0)
+// yang menunjuk ke pembayaran asli lewat reversalOfId. Baris tidak pernah
+// diubah atau dihapus.
+model Payment {
+  id                Int           @id @default(autoincrement())
+  transactionNumber String        @unique @db.VarChar(30)
+  receiptNumber     String?       @unique @db.VarChar(30)
+  idempotencyKey    String        @unique @db.VarChar(64)
+  kind              PaymentKind   @default(PEMBAYARAN)
+  tenantId          Int
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoiceId         Int
+  invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  paidAt            DateTime      @db.Timestamptz(3)
+  amount            Int
+  method            PaymentMethod
+  notes             String?
+  // Snapshot kondisi tagihan saat transaksi, dipakai kwitansi (cetak ulang tetap sama).
+  invoiceTotal      Int
+  paidBefore        Int
+  balanceAfter      Int
+  statusAfter       InvoiceStatus
+  reversalOfId      Int?          @unique
+  reversalOf        Payment?      @relation("PaymentReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy        Payment?      @relation("PaymentReversal")
+  recordedById      Int
+  recordedBy        User          @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([paidAt])
+  @@index([invoiceId])
+  @@index([tenantId])
+}
+
+model Expense {
+  id             Int             @id @default(autoincrement())
+  number         String          @unique @db.VarChar(30)
+  date           DateTime        @db.Date
+  category       ExpenseCategory
+  description    String          @db.VarChar(200)
+  amount         Int
+  method         PaymentMethod
+  notes          String?
+  attachmentPath String?
+  attachmentName String?         @db.VarChar(200)
+  attachmentMime String?         @db.VarChar(100)
+  isDeleted      Boolean         @default(false)
+  deletedAt      DateTime?       @db.Timestamptz(3)
+  deletedById    Int?
+  deletedBy      User?           @relation("ExpenseDeletedBy", fields: [deletedById], references: [id], onDelete: Restrict)
+  deleteReason   String?
+  createdById    Int?
+  createdBy      User?           @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+
+  @@index([date])
+  @@index([category])
+}
+
+// Log aktivitas hanya bisa ditambah. UPDATE/DELETE diblokir trigger di database.
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userName    String?  @db.VarChar(100)
+  action      String   @db.VarChar(50)
+  entityType  String   @db.VarChar(30)
+  entityId    String?  @db.VarChar(30)
+  description String
+  details     Json?
+  ipAddress   String?  @db.VarChar(64)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([action])
+}
+
+model AppSettings {
+  id            Int      @id @default(1)
+  kosName       String   @default("Belanti Putri") @db.VarChar(100)
+  address       String   @default("")
+  phone         String   @default("") @db.VarChar(30)
+  ownerName     String   @default("") @db.VarChar(100)
+  logoPath      String?
+  receiptFooter String   @default("Terima kasih atas pembayarannya.")
+  defaultDueDay Int      @default(5)
+  currency      String   @default("IDR") @db.VarChar(3)
+  timezone      String   @default("Asia/Jakarta") @db.VarChar(40)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// Penomoran berurutan yang aman (nomor tagihan, kwitansi, transaksi, pengeluaran).
+model Counter {
+  key   String @id @db.VarChar(40)
+  value Int
+}

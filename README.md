@@ -1,36 +1,118 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Belanti Putri — Sistem Manajemen Kos
 
-## Getting Started
+Aplikasi web untuk mengelola kos putri **Belanti Putri** (10–20 kamar): data kamar, penghuni, tagihan sewa
+bulanan, pembayaran (termasuk cicilan), kwitansi A4/PDF, pengeluaran, laporan keuangan (PDF/Excel),
+pengingat WhatsApp, riwayat aktivitas, dan backup otomatis.
 
-First, run the development server:
+Antarmuka berbahasa Indonesia, mata uang Rupiah, zona waktu Asia/Jakarta, huruf dan tombol besar agar
+nyaman dipakai pemilik berusia 50+ di HP maupun laptop.
+
+| Dokumen | Isi |
+|---|---|
+| [USER_GUIDE.md](USER_GUIDE.md) | Panduan pemakaian sehari-hari untuk pemilik kos (bahasa sederhana) |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Memasang di server ZimaOS dengan Docker + Cloudflare Tunnel |
+| [BACKUP_RESTORE.md](BACKUP_RESTORE.md) | Backup otomatis, uji backup, pemulihan, salinan off-site |
+| [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Rancangan database dan aturan keuangan yang dijaga |
+
+## Fitur
+
+- **Dashboard**: pemasukan, pengeluaran, laba bersih, piutang, tingkat hunian, grafik 12 bulan, tagihan terlambat
+  dan jatuh tempo dekat (dengan tombol WhatsApp), peta kamar.
+- **Kamar**: tambah/ubah, status (kosong, terisi, perbaikan, tidak tersedia), riwayat penghuni per kamar.
+- **Penghuni**: data diri, kontak darurat, deposit, tanggal jatuh tempo, ubah harga sewa (berlaku mulai bulan
+  tertentu, tagihan lama tidak berubah), pindah kamar, keluar kos (riwayat tetap tersimpan).
+- **Tagihan**: buat tagihan bulanan sekaligus (aman diklik berkali-kali, tidak pernah dobel), tagihan manual,
+  biaya tambahan & potongan, pembatalan dengan alasan, status Belum dibayar / Sebagian / Lunas / Terlambat.
+- **Pembayaran**: tunai/transfer, pembayaran sebagian, anti-dobel (klik ganda/jaringan lambat), kwitansi A4 &
+  PDF dengan terbilang, cetak ulang tanpa membuat transaksi baru, koreksi hanya lewat pembatalan yang tercatat.
+- **Pengeluaran**: kategori, lampiran foto struk/PDF, koreksi dengan alasan, hapus = arsip (tetap tercatat).
+- **Laporan**: hari ini, bulan ini, bulan lalu, per tahun, rentang bebas; ekspor PDF dan Excel.
+- **Riwayat Aktivitas**: catatan siapa melakukan apa dan kapan — tidak bisa diubah atau dihapus, bahkan dari database.
+- **Pengaturan**: identitas kos, logo, catatan kwitansi, jatuh tempo bawaan, pengguna (pemilik/staf), ganti
+  kata sandi, unduh cadangan database.
+
+## Teknologi
+
+- **Next.js 16** (App Router, Server Actions, output standalone), **React 19**, **TypeScript**
+- **PostgreSQL 16** + **Prisma 7** (driver adapter `pg`), aturan penting juga dijaga di level database
+  (unique index parsial, CHECK constraint, trigger append-only)
+- **Tailwind CSS 4** + **shadcn/ui**, **Recharts**, **react-hook-form** + **Zod**
+- **@react-pdf/renderer** (kwitansi & laporan PDF), **ExcelJS** (laporan Excel)
+- Autentikasi sendiri: bcrypt (cost 12), sesi di database (cookie httpOnly), pembatasan percobaan login
+- **Vitest** (uji logika bisnis terhadap PostgreSQL sungguhan), **Docker Compose**
+
+## Menjalankan untuk pengembangan (Windows/macOS/Linux)
+
+Butuh Node.js 22+ (diuji dengan Node 26). Tidak perlu memasang PostgreSQL: skrip `db:dev` menjalankan
+PostgreSQL 16 tertanam (embedded) di port 54329.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env            # lalu sesuaikan bila perlu (nilai bawaan sudah cocok untuk lokal)
+npm run db:dev                  # terminal 1: database lokal (biarkan berjalan)
+npx prisma migrate deploy       # terminal 2: buat tabel
+npm run db:seed                 # data contoh (akun: pemilik / belanti12345)
+npm run dev                     # buka http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Tanpa data contoh, buka `/setup` dan masukkan `SETUP_TOKEN` dari `.env` untuk membuat akun pemilik pertama.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Perintah | Kegunaan |
+|---|---|
+| `npm run dev` | Server pengembangan |
+| `npm run build` / `npm start` | Build & jalankan mode produksi |
+| `npm test` | 29 uji otomatis (memakai database uji terpisah / sementara) |
+| `npm run typecheck` / `npm run lint` | Pemeriksaan TypeScript & ESLint |
+| `npm run db:migrate` | Membuat migrasi baru setelah mengubah `prisma/schema.prisma` |
+| `npm run reset-password -- <username>` | Reset kata sandi dari terminal (lupa kata sandi) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pengujian otomatis
 
-## Learn More
+`npm test` menjalankan uji terhadap PostgreSQL sungguhan (database `TEST_DATABASE_URL`, atau PostgreSQL
+sementara bila kosong). Skenario wajib yang diuji:
 
-To learn more about Next.js, take a look at the following resources:
+1. Membuat penghuni baru
+2. Menempatkan penghuni ke kamar (satu kamar tidak bisa dua penghuni)
+3. Membuat tagihan bulanan
+4. Tidak membuat tagihan ganda, termasuk dua permintaan bersamaan
+5. Pembayaran penuh → lunas
+6. Pembayaran sebagian tidak dianggap lunas; kelebihan bayar ditolak
+7. Sisa tagihan benar setelah setiap pembayaran
+8. Cetak ulang kwitansi tidak membuat transaksi
+9. Pemasukan bulanan = uang yang benar-benar diterima
+10. Tagihan belum dibayar tidak dihitung pemasukan
+11. Menghitung pengeluaran
+12. Arus kas bersih
+13. Penghuni keluar: riwayat tetap ada dan tidak ditagih lagi
+14. Transaksi yang sama tidak diproses dua kali (klik ganda / jaringan mengulang)
+15. Pembatalan pembayaran menyimpan transaksi asli + jejak audit (database menolak perubahan langsung)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ditambah: perubahan harga sewa tidak mengubah tagihan lama, deteksi tagihan terlambat, biaya tambahan dan
+potongan, rentang laporan, format Rupiah, terbilang, tanggal & zona waktu, nomor WhatsApp, dan penguncian
+login setelah 5 kali gagal.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Struktur folder
 
-## Deploy on Vercel
+```
+src/app/(app)/        halaman setelah login (dashboard, kamar, penghuni, tagihan, ...)
+src/app/(auth)/       login & penyiapan awal
+src/app/(print)/      halaman cetak kwitansi A4
+src/app/actions/      server actions (semua perubahan data)
+src/app/api/          PDF, Excel, berkas, cadangan, health check
+src/lib/services/     logika bisnis (transaksi database, aturan keuangan)
+src/lib/pdf, excel/   pembuat kwitansi & laporan
+prisma/               skema, migrasi (berisi constraint & trigger tambahan), seed
+docker/               entrypoint, alat migrasi, skrip backup/verifikasi/pemulihan
+tests/                uji otomatis
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Keamanan singkat
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Kata sandi di-hash bcrypt; token sesi disimpan sebagai hash SHA-256; cookie `httpOnly`, `SameSite=Lax`,
+  `Secure` di produksi.
+- Login dibatasi 5 kali gagal per 15 menit (per IP dan per nama pengguna); semua upaya gagal tercatat.
+- Akun pertama hanya bisa dibuat dengan `SETUP_TOKEN` dan hanya bila belum ada pengguna sama sekali.
+- Semua halaman & API (kecuali login, setup, health, logo) mewajibkan login; data berbahaya (pengguna,
+  pengaturan, cadangan) hanya untuk peran **Pemilik**.
+- Berkas unggahan dicek dari isinya (bukan nama), maks 3 MB, disimpan di luar folder publik.
+- Header keamanan (CSP, X-Frame-Options, nosniff), database tidak dibuka ke jaringan.

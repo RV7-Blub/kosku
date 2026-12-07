@@ -1,0 +1,27 @@
+# Jangan pernah kirim rahasia atau data ke dalam image
+.env
+.env.*
+!.env.example
+data
+backups
+offsite
+
+# Hasil build dan dependensi lokal (dibangun ulang di dalam Docker)
+node_modules
+.next
+src/generated
+*.tsbuildinfo
+next-env.d.ts
+coverage
+
+# Tidak dibutuhkan di image
+.git
+.gitignore
+.vscode
+.idea
+tests
+*.md
+!README.md
+docker-compose.yml
+Dockerfile
+.dockerignore

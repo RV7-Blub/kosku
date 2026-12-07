@@ -1,0 +1,122 @@
+# Belanti Putri — Sistem Manajemen Kos
+# Proyek compose terpisah ("belanti-putri") dengan jaringan sendiri ("belanti-net").
+# Tidak menyentuh container/volume/port aplikasi lain (mis. Immich di port 2283).
+# Port database 5432 TIDAK dibuka ke luar; hanya aplikasi & backup yang bisa mengaksesnya.
+#
+# Jalankan dari folder ini:  docker compose up -d --build
+# Semua nilai ${...} dibaca dari file .env (salin dari .env.example).
+
+name: belanti-putri
+
+services:
+  belanti-putri-db:
+    image: postgres:16-alpine
+    container_name: belanti-putri-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-belanti}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di file .env}
+      POSTGRES_DB: ${POSTGRES_DB:-belanti_putri}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    networks:
+      - belanti-net
+    # Sengaja tanpa "ports:" — database tidak boleh terlihat dari luar.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    stop_grace_period: 60s   # beri waktu PostgreSQL menutup data dengan rapi
+    shm_size: 128mb
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  belanti-putri-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: belanti-putri-app:latest
+    container_name: belanti-putri-app
+    restart: unless-stopped
+    depends_on:
+      belanti-putri-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-belanti}:${POSTGRES_PASSWORD}@belanti-putri-db:5432/${POSTGRES_DB:-belanti_putri}
+      SETUP_TOKEN: ${SETUP_TOKEN:?Isi SETUP_TOKEN di file .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      TZ: ${TZ:-Asia/Jakarta}
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      UPLOAD_DIR: /app/data/uploads
+    ports:
+      # APP_BIND=127.0.0.1 → hanya bisa diakses dari server itu sendiri (mis. lewat cloudflared di host).
+      # APP_BIND=0.0.0.0   → bisa diakses dari jaringan rumah (LAN).
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3080}:3000"
+    volumes:
+      - ${DATA_DIR:-./data}/uploads:/app/data/uploads
+    networks:
+      - belanti-net
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *default-logging
+
+  belanti-putri-backup:
+    image: postgres:16-alpine
+    container_name: belanti-putri-backup
+    restart: unless-stopped
+    depends_on:
+      belanti-putri-db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: belanti-putri-db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-belanti}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-belanti_putri}
+      TZ: ${TZ:-Asia/Jakarta}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      MONTHLY_RETENTION: ${MONTHLY_RETENTION:-12}
+      OFFSITE_ENABLED: ${OFFSITE_ENABLED:-false}
+    volumes:
+      - ./docker/backup:/scripts:ro
+      - ${DATA_DIR:-./data}/backups:/backups
+      - ${DATA_DIR:-./data}/uploads:/uploads:ro
+      - ${OFFSITE_DIR:-./offsite}:/offsite
+    networks:
+      - belanti-net
+    healthcheck:
+      # Sehat bila backup terakhir yang berhasil berumur kurang dari 26 jam.
+      test: ["CMD-SHELL", "test -n \"$$(find /backups/status/last_success -mmin -1560 2>/dev/null)\""]
+      interval: 30m
+      timeout: 10s
+      retries: 1
+      start_period: 15m
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging: *default-logging
+
+networks:
+  belanti-net:
+    name: belanti-net
+    driver: bridge

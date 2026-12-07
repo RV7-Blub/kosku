@@ -1,0 +1,15 @@
+{
+  "name": "belanti-putri-tools",
+  "private": true,
+  "description": "Alat kecil di dalam image produksi: migrasi database (prisma migrate deploy) dan reset kata sandi.",
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "dotenv": "18.0.10",
+    "pg": "8.23.1",
+    "prisma": "7.10.1"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
+  }
+}
