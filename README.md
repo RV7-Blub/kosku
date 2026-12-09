@@ -18,6 +18,40 @@ nyaman dipakai pemilik berusia 50+ di HP maupun laptop.
 | [BACKUP_RESTORE.md](BACKUP_RESTORE.md) | Backup otomatis, uji backup, pemulihan, salinan off-site |
 | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Rancangan database dan aturan keuangan yang dijaga |
 
+## Masalah yang diselesaikan
+
+Kos kecil biasanya dikelola dengan buku tulis, kwitansi tulis tangan, dan catatan di HP. Cara ini
+rawan masalah:
+
+| Masalah | Cara Kosku menyelesaikannya |
+|---|---|
+| Lupa siapa yang sudah bayar dan siapa yang belum | Setiap tagihan punya status jelas (Belum dibayar, Sebagian, Lunas, Terlambat), dan tagihan terlambat langsung tampil di Dashboard |
+| Penghuni membayar dicicil, sisa utangnya jadi kabur | Pembayaran sebagian dicatat terpisah, sisa tagihan dihitung otomatis setelah setiap pembayaran |
+| Tagihan atau pembayaran tercatat dua kali | Tagihan bulanan tidak pernah dobel walau tombolnya ditekan berkali-kali; pembayaran anti-dobel walau terklik dua kali atau internet lambat |
+| Catatan keuangan bisa dicoret atau diubah diam-diam | Pembayaran tidak bisa dihapus, hanya dibatalkan dengan alasan; semua tindakan masuk Riwayat Aktivitas yang tidak bisa diubah |
+| Kwitansi tulis tangan lama dan mudah hilang | Kwitansi A4/PDF lengkap dengan terbilang, bisa dicetak ulang kapan saja |
+| Sungkan atau lupa menagih penghuni | Tombol pengingat WhatsApp dengan pesan sopan yang sudah terisi |
+| Tidak tahu untung atau rugi tiap bulan | Laporan pemasukan, pengeluaran, laba bersih, piutang, dan hunian per periode, bisa diekspor ke PDF dan Excel |
+| Data hilang kalau HP atau buku rusak | Data tersimpan di server dengan backup otomatis yang bisa diuji dan dipulihkan |
+
+## Panduan singkat pemakaian
+
+Panduan lengkap ada di [USER_GUIDE.md](USER_GUIDE.md). Alur dasarnya:
+
+1. **Sekali di awal**: buka **Pengaturan** untuk mengisi nama kos, alamat, nomor WA, dan logo. Lalu
+   tambahkan semua kamar di **Data Kamar**, dan penghuni di **Data Penghuni** (pilih kamar, harga sewa,
+   dan tanggal jatuh tempo).
+2. **Awal bulan**: **Tagihan Sewa** → **Buat tagihan bulanan** → pilih bulan. Tagihan untuk semua
+   penghuni aktif dibuat sekaligus.
+3. **Mengingatkan penghuni**: tekan tombol hijau **Kirim pengingat WA** di Dashboard atau Tagihan Sewa,
+   periksa pesannya, lalu kirim dari WhatsApp.
+4. **Saat penghuni membayar**: **Pembayaran** → **Catat pembayaran** → pilih tagihan, isi jumlah uang,
+   pilih Tunai atau Transfer → **Simpan pembayaran**. Kwitansi bisa langsung dicetak atau diunduh PDF.
+5. **Ada pengeluaran** (listrik, air, perbaikan): catat di **Pengeluaran**, lampirkan foto struk bila ada.
+6. **Akhir bulan**: buka **Laporan**, pilih periode, lalu ekspor ke PDF atau Excel bila perlu.
+7. **Salah catat**: jangan khawatir. Pembayaran yang salah cukup **dibatalkan** dengan alasan lalu dicatat
+   ulang; jejaknya tetap tersimpan di **Riwayat Aktivitas**.
+
 ## Fitur
 
 - **Dashboard**: pemasukan, pengeluaran, laba bersih, piutang, tingkat hunian, grafik 12 bulan, tagihan terlambat
