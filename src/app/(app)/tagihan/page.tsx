@@ -58,7 +58,9 @@ export default async function InvoicesPage(props: PageProps<"/tagihan">) {
               ? { status: "LUNAS" }
               : status === "batal"
                 ? { status: "BATAL" }
-                : {};
+                : // Tanpa filter status: tagihan yang dibatalkan disembunyikan supaya daftar
+                  // tidak penuh tagihan salah buat. Tetap bisa dilihat lewat filter "Dibatalkan".
+                  { status: { not: "BATAL" } };
 
   const where: Prisma.InvoiceWhereInput = {
     ...statusWhere,
@@ -126,8 +128,9 @@ export default async function InvoicesPage(props: PageProps<"/tagihan">) {
           </NativeSelect>
         </FilterField>
         <FilterField label="Status pembayaran">
-          <NativeSelect name="status" defaultValue={status ?? ""}>
-            <option value="">Semua status</option>
+          {/* key: pilihan ikut berganti saat status di URL berubah lewat link di halaman ini */}
+          <NativeSelect key={status ?? "semua"} name="status" defaultValue={status ?? ""}>
+            <option value="">Semua (tanpa yang dibatalkan)</option>
             {STATUS_FILTERS.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
@@ -151,6 +154,18 @@ export default async function InvoicesPage(props: PageProps<"/tagihan">) {
           <p className="text-xl font-bold text-destructive">{formatRupiah(status === "batal" ? 0 : totalBilled - totalPaid)}</p>
         </div>
       </div>
+
+      {!status && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Tagihan yang dibatalkan tidak ditampilkan di sini.{" "}
+          <Link
+            href={`/tagihan?${new URLSearchParams({ ...(q ? { q } : {}), ...(period ? { periode: period } : {}), status: "batal" })}`}
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            Lihat yang dibatalkan
+          </Link>
+        </p>
+      )}
 
       <ResponsiveTable
         rows={invoices}
