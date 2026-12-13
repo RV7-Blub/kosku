@@ -71,6 +71,11 @@ export function StatusPill({ tone, children, className }: { tone: Tone; children
   );
 }
 
+/** Penanda transaksi DP / uang muka di tabel pembayaran. */
+export function DpPill() {
+  return <StatusPill tone="rose">DP</StatusPill>;
+}
+
 const INVOICE_TONE: Record<InvoiceDisplayStatus, Tone> = {
   BELUM_DIBAYAR: "warning",
   SEBAGIAN: "rose",

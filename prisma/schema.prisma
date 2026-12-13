@@ -229,6 +229,8 @@ model Payment {
   amount            Int
   method            PaymentMethod
   notes             String?
+  // DP / uang muka: uang yang diterima sebelum penghuni masuk, dicatat ke tagihan bulan pertama.
+  isDownPayment     Boolean       @default(false)
   // Snapshot kondisi tagihan saat transaksi, dipakai kwitansi (cetak ulang tetap sama).
   invoiceTotal      Int
   paidBefore        Int

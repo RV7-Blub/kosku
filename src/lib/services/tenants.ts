@@ -1,6 +1,16 @@
 import type { Db, DbOrTx } from "../db";
 import { AppError, isUniqueViolation } from "../errors";
-import { fromDbDate, periodOf, toDbDate, formatPeriod } from "../dates";
+import {
+  DEFAULT_TZ,
+  dueDateForPeriod,
+  formatPeriod,
+  fromDbDate,
+  instantToDateISO,
+  periodOf,
+  toDbDate,
+  zonedToUtc,
+} from "../dates";
+import { formatRupiah } from "../money";
 import { normalizePhone } from "../whatsapp";
 import {
   emptyToNull,
@@ -17,6 +27,8 @@ import {
 } from "../validation";
 import { logActivity, type Actor } from "./common";
 import { checkRoomAvailable, syncRoomStatus } from "./rooms";
+import { computeInvoiceStatus, invoiceNumber } from "./invoices";
+import { assertNotFuture, insertPayment } from "./payments";
 
 /** Harga sewa yang berlaku untuk periode tertentu (berdasarkan riwayat harga). */
 export async function rentForPeriod(db: DbOrTx, tenantId: number, period: string): Promise<number> {
@@ -30,8 +42,30 @@ export async function rentForPeriod(db: DbOrTx, tenantId: number, period: string
   return tenant.monthlyRent;
 }
 
-export async function createTenant(db: Db, raw: TenantCreateInput, actor: Actor) {
+const maxISO = (a: string, b: string) => (a > b ? a : b);
+
+/**
+ * Tambah penghuni baru. Bila DP / uang muka sudah diterima, sekaligus dibuat tagihan
+ * bulan pertama (periode bulan masuk) dan DP dicatat sebagai pembayaran pada tagihan itu
+ * dengan tanggal bayar = tanggal DP diterima, sehingga masuk laporan bulan DP diterima.
+ */
+export async function createTenant(db: Db, raw: TenantCreateInput, actor: Actor, tz: string = DEFAULT_TZ) {
   const input = tenantCreateSchema.parse(raw);
+  const dp = input.downPayment ?? null;
+  const dpPaidAt = dp ? zonedToUtc(dp.paidDate, dp.paidTime, tz) : null;
+  if (dp && dpPaidAt) {
+    if (dp.paidDate > input.moveInDate) {
+      throw new AppError(
+        "Tanggal DP tidak boleh setelah tanggal masuk. Uang yang diterima setelah penghuni masuk dicatat sebagai pembayaran biasa.",
+      );
+    }
+    assertNotFuture(dpPaidAt);
+    if (dp.amount > input.monthlyRent) {
+      throw new AppError(
+        `DP (${formatRupiah(dp.amount)}) melebihi sewa bulan pertama (${formatRupiah(input.monthlyRent)}). Catat DP maksimal sebesar sewa bulan pertama, lalu sisanya sebagai pembayaran tagihan bulan berikutnya.`,
+      );
+    }
+  }
   try {
     return await db.$transaction(async (tx) => {
       const avail = await checkRoomAvailable(tx, input.roomId);
@@ -73,7 +107,51 @@ export async function createTenant(db: Db, raw: TenantCreateInput, actor: Actor)
         description: `Menambah penghuni ${tenant.fullName} di kamar ${room.number}`,
         details: { roomNumber: room.number, moveInDate: input.moveInDate, monthlyRent: input.monthlyRent },
       });
-      return tenant;
+
+      let downPaymentId: number | null = null;
+      if (dp && dpPaidAt) {
+        const period = periodOf(input.moveInDate);
+        const total = input.monthlyRent;
+        const inv = await tx.invoice.create({
+          data: {
+            number: await invoiceNumber(tx, period),
+            tenantId: tenant.id,
+            roomId: input.roomId,
+            period,
+            invoiceDate: toDbDate(instantToDateISO(new Date(), tz)),
+            // Jatuh tempo bulan pertama tidak boleh sebelum penghuni masuk (mis. masuk tgl 15, jatuh tempo tgl 5).
+            dueDate: toDbDate(maxISO(dueDateForPeriod(period, input.dueDay), input.moveInDate)),
+            rentAmount: total,
+            totalAmount: total,
+            status: computeInvoiceStatus(total, 0),
+            notes: "Tagihan bulan pertama, dibuat otomatis saat mencatat DP.",
+            createdById: actor.id,
+          },
+        });
+        await logActivity(tx, actor, {
+          action: "INVOICE_CREATE",
+          entityType: "INVOICE",
+          entityId: inv.id,
+          description: `Membuat tagihan ${inv.number} untuk ${tenant.fullName} (${formatPeriod(period)}) sebesar ${formatRupiah(total)} untuk mencatat DP`,
+          details: { period, total, rent: total, dp: true },
+        });
+        const payment = await insertPayment(
+          tx,
+          inv.id,
+          {
+            amount: dp.amount,
+            method: dp.method,
+            paidAt: dpPaidAt,
+            notes: emptyToNull(dp.notes),
+            isDownPayment: true,
+            idempotencyKey: dp.idempotencyKey,
+          },
+          actor,
+          tz,
+        );
+        downPaymentId = payment.id;
+      }
+      return { ...tenant, downPaymentId };
     });
   } catch (err) {
     if (isUniqueViolation(err)) throw new AppError("Kamar ini baru saja ditempati penghuni lain. Silakan pilih kamar lain.");

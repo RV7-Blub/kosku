@@ -59,7 +59,7 @@ export async function recalcInvoice(tx: Tx, invoiceId: number) {
   return tx.invoice.update({ where: { id: invoiceId }, data: { amountPaid: paid, status } });
 }
 
-async function invoiceNumber(tx: Tx, period: string) {
+export async function invoiceNumber(tx: Tx, period: string) {
   const ym = period.replace("-", "");
   const n = await nextSequence(tx, `INV-${ym}`);
   return `INV/${ym}/${seq(n)}`;

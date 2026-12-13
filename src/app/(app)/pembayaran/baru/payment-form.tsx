@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FormActions, MoneyInput, handleResult, newIdempotencyKey } from "@/components/app/form-bits";
 import { formatRupiah } from "@/lib/money";
 import { paymentSchema, type PaymentInput } from "@/lib/validation";
@@ -46,6 +47,7 @@ export function PaymentForm({
       paidDate: today,
       paidTime: nowTime,
       notes: "",
+      isDownPayment: false,
       idempotencyKey,
     },
   });
@@ -158,6 +160,21 @@ export function PaymentForm({
       <Field label="Catatan" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={2} disabled={busy} {...form.register("notes")} placeholder="Contoh: transfer BCA a.n. orang tua" />
       </Field>
+      <Controller
+        control={form.control}
+        name="isDownPayment"
+        render={({ field }) => (
+          <label className="flex cursor-pointer items-start gap-3 text-base">
+            <Checkbox className="mt-1" checked={!!field.value} disabled={busy} onCheckedChange={(c) => field.onChange(c === true)} />
+            <span>
+              <span className="font-semibold">Ini DP / uang muka</span>
+              <span className="block text-sm text-muted-foreground">
+                Centang bila uang ini diterima sebelum penghuni masuk. Kwitansi dan laporan akan menandainya sebagai DP.
+              </span>
+            </span>
+          </label>
+        )}
+      />
 
       <FormActions>
         <Button type="button" variant="outline" size="lg" onClick={() => router.back()} disabled={busy}>

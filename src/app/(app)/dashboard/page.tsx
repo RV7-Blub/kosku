@@ -31,6 +31,7 @@ import {
   Section,
   StatCard,
   StatusPill,
+  DpPill
 } from "@/components/app/ui-bits";
 import { IncomeExpenseChart, OccupancyChart } from "@/components/app/charts";
 import { WhatsAppButton } from "@/components/app/whatsapp-button";
@@ -262,6 +263,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
                       <Money value={p.amount} className="block font-semibold" />
                       {p.kind === "PEMBATALAN" ? (
                         <StatusPill tone="neutral">Pembatalan</StatusPill>
+                      ) : p.isDownPayment ? (
+                        <DpPill />
                       ) : (
                         <InvoiceStatusBadge status={p.statusAfter} />
                       )}

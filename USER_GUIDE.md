@@ -56,6 +56,28 @@ Bila tertulis "Nomor WA tidak valid", perbaiki nomor HP penghuni di **Data Pengh
 5. Tekan **Simpan pembayaran** **sekali saja**. Walau tidak sengaja tertekan dua kali atau internet
    lambat, pembayaran tetap tercatat satu kali.
 
+### DP / uang muka sebelum penghuni masuk
+
+Contoh: penghuni masuk bulan Desember, tetapi sudah membayar DP di bulan November.
+
+1. **Data Penghuni** → **Tambah penghuni**. Isi data seperti biasa dengan **tanggal masuk** di bulan
+   Desember.
+2. Centang **Penghuni sudah membayar DP / uang muka**, lalu isi jumlah DP, cara pembayaran, serta
+   **tanggal & jam DP diterima** (tanggal di bulan November).
+3. Tekan **Simpan penghuni**. Aplikasi otomatis:
+   - membuat **tagihan bulan pertama** (Desember) dan mencatat DP sebagai pembayaran sebagian;
+   - memasukkan DP ke **laporan bulan November** (bulan uangnya diterima);
+   - membuat **kwitansi DP** yang bisa dicetak atau dikirim lewat WhatsApp.
+4. Saat penghuni melunasi, catat sisanya lewat **Catat pembayaran** di tagihan Desember yang sama.
+
+Catatan:
+
+- DP paling banyak sebesar sewa bulan pertama, dan tanggal DP tidak boleh setelah tanggal masuk.
+- Penghuni yang sudah terdaftar juga bisa: catat pembayaran biasa di tagihan bulan pertamanya, isi
+  tanggal DP diterima, lalu centang **Ini DP / uang muka**.
+- **Uang jaminan** (yang nanti dikembalikan) bukan DP. Isi di kolom **Deposit / uang jaminan**;
+  kolom itu tidak dihitung sebagai pemasukan.
+
 ### d. Kwitansi
 
 Setelah menyimpan, halaman pembayaran menampilkan kwitansi:

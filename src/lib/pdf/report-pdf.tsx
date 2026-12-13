@@ -2,7 +2,7 @@ import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatDate, formatDateTime, formatPeriod } from "../dates";
 import { formatRupiah } from "../money";
-import { EXPENSE_CATEGORY_LABEL, INVOICE_STATUS_LABEL, PAYMENT_METHOD_LABEL, ROOM_STATUS_LABEL, type ExpenseCategoryValue } from "../labels";
+import { EXPENSE_CATEGORY_LABEL, INVOICE_STATUS_LABEL, PAYMENT_METHOD_LABEL, paymentKindLabel, ROOM_STATUS_LABEL, type ExpenseCategoryValue } from "../labels";
 import type { Report } from "../services/reports";
 
 const s = StyleSheet.create({
@@ -116,7 +116,7 @@ export async function renderReportPdf(r: Report, kosName: string, tz: string) {
             { h: "Kamar", w: 8, v: (p) => p.invoice.room.number },
             { h: "Periode", w: 14, v: (p) => formatPeriod(p.invoice.period) },
             { h: "Cara", w: 10, v: (p) => PAYMENT_METHOD_LABEL[p.method] },
-            { h: "No. Kwitansi", w: 12, v: (p) => (p.kind === "PEMBATALAN" ? "Pembatalan" : (p.receiptNumber ?? "")) },
+            { h: "No. Kwitansi", w: 12, v: (p) => (p.kind === "PEMBATALAN" ? paymentKindLabel(p) : `${p.receiptNumber ?? ""}${p.isDownPayment ? " (DP)" : ""}`) },
             { h: "Jumlah", w: 14, v: (p) => formatRupiah(p.amount), right: true },
           ]}
         />
