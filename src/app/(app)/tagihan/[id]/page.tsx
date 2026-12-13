@@ -19,6 +19,7 @@ import {
   ResponsiveTable,
   Section,
   StatusPill,
+  DpPill
 } from "@/components/app/ui-bits";
 import { ConfirmAction } from "@/components/app/confirm-action";
 import { WhatsAppButton } from "@/components/app/whatsapp-button";
@@ -187,7 +188,10 @@ export default async function InvoiceDetailPage(props: PageProps<"/tagihan/[id]"
                 ) : p.reversedBy ? (
                   <StatusPill tone="danger">Dibatalkan</StatusPill>
                 ) : (
-                  p.receiptNumber
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {p.receiptNumber}
+                    {p.isDownPayment && <DpPill />}
+                  </span>
                 ),
             },
             { header: "Dicatat oleh", cell: (p) => p.recordedBy.name, hideOnMobile: true },

@@ -7,7 +7,7 @@ import { getPageContext } from "@/lib/page-context";
 import { parseId, str } from "@/lib/params";
 import { formatDateTime, formatPeriod } from "@/lib/dates";
 import { formatRupiah } from "@/lib/money";
-import { PAYMENT_METHOD_LABEL } from "@/lib/labels";
+import { PAYMENT_METHOD_LABEL, paymentKindLabel } from "@/lib/labels";
 import { getReceipt } from "@/lib/services/payments";
 import { Button } from "@/components/ui/button";
 import { InfoList, Money, PageHeader, Section, StatusPill } from "@/components/app/ui-bits";
@@ -43,7 +43,7 @@ export default async function PaymentDetailPage(props: PageProps<"/pembayaran/[i
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={p.kind === "PEMBATALAN" ? "Transaksi Pembatalan" : `Pembayaran ${formatRupiah(p.amount)}`}
+        title={p.kind === "PEMBATALAN" ? "Transaksi Pembatalan" : `${p.isDownPayment ? "DP / Uang Muka" : "Pembayaran"} ${formatRupiah(p.amount)}`}
         description={`${p.transactionNumber} · ${p.tenant.fullName} · ${formatDateTime(p.paidAt, tz)}`}
         back={{ href: "/pembayaran", label: "Kembali ke daftar pembayaran" }}
         actions={
@@ -98,7 +98,7 @@ export default async function PaymentDetailPage(props: PageProps<"/pembayaran/[i
       <Section title="Rincian Transaksi">
         <InfoList
           items={[
-            { label: "Jenis", value: p.kind === "PEMBATALAN" ? <StatusPill tone="neutral">Pembatalan</StatusPill> : "Pembayaran" },
+            { label: "Jenis", value: p.kind === "PEMBATALAN" ? <StatusPill tone="neutral">{paymentKindLabel(p)}</StatusPill> : paymentKindLabel(p) },
             { label: "Jumlah", value: <Money value={p.amount} className="text-lg font-bold" /> },
             { label: "No. transaksi", value: p.transactionNumber },
             { label: "No. kwitansi", value: p.receiptNumber ?? "-" },

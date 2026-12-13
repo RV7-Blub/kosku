@@ -1,6 +1,6 @@
 import { formatDateTime, formatPeriod } from "@/lib/dates";
 import { formatRupiah, terbilang } from "@/lib/money";
-import { PAYMENT_METHOD_LABEL } from "@/lib/labels";
+import { PAYMENT_METHOD_LABEL, receiptPurpose } from "@/lib/labels";
 import { formatPhone } from "@/lib/whatsapp";
 import type { ReceiptData } from "@/lib/services/payments";
 
@@ -16,7 +16,10 @@ export function ReceiptDocument({ data, settings, tz, logoUrl }: { data: Receipt
     ["Tanggal bayar", formatDateTime(data.paidAt, tz)],
     ["Diterima dari", data.tenant.fullName],
     ["Kamar", data.invoice.room.number],
-    ["Untuk pembayaran", `Sewa kos periode ${formatPeriod(data.invoice.period)} (${data.invoice.number})`],
+    [
+      "Untuk pembayaran",
+      receiptPurpose({ isDownPayment: data.isDownPayment, periodLabel: formatPeriod(data.invoice.period), invoiceNumber: data.invoice.number }),
+    ],
     ["Cara pembayaran", PAYMENT_METHOD_LABEL[data.method]],
   ];
   return (
@@ -42,7 +45,7 @@ export function ReceiptDocument({ data, settings, tz, logoUrl }: { data: Receipt
         </div>
         <div className="text-right">
           <p className="text-2xl font-bold tracking-wide">KWITANSI</p>
-          <p className="text-sm">Bukti Pembayaran Sewa Kos</p>
+          <p className="text-sm">{data.isDownPayment ? "Bukti Pembayaran DP / Uang Muka" : "Bukti Pembayaran Sewa Kos"}</p>
         </div>
       </header>
 

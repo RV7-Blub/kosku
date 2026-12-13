@@ -5,7 +5,7 @@ import { getPageContext } from "@/lib/page-context";
 import { buildReport, resolveRange } from "@/lib/services/reports";
 import { formatDate, formatDateTime, formatPeriod, shortPeriod } from "@/lib/dates";
 import { formatRupiah } from "@/lib/money";
-import { EXPENSE_CATEGORY_LABEL, PAYMENT_METHOD_LABEL, ROOM_STATUS_LABEL, type ExpenseCategoryValue } from "@/lib/labels";
+import { EXPENSE_CATEGORY_LABEL, PAYMENT_METHOD_LABEL, ROOM_STATUS_LABEL, type ExpenseCategoryValue, paymentKindLabel } from "@/lib/labels";
 import { str } from "@/lib/params";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
   RoomStatusBadge,
   Section,
   StatusPill,
+  DpPill
 } from "@/components/app/ui-bits";
 import { IncomeExpenseChart } from "@/components/app/charts";
 
@@ -188,7 +189,15 @@ export default async function ReportsPage(props: PageProps<"/laporan">) {
             { header: "Jumlah", cell: (p) => <Money value={p.amount} className="font-semibold" />, align: "right" },
             {
               header: "Keterangan",
-              cell: (p) => (p.kind === "PEMBATALAN" ? <StatusPill tone="neutral">Pembatalan</StatusPill> : p.receiptNumber),
+              cell: (p) =>
+                p.kind === "PEMBATALAN" ? (
+                  <StatusPill tone="neutral">{paymentKindLabel(p)}</StatusPill>
+                ) : (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {p.receiptNumber}
+                    {p.isDownPayment && <DpPill />}
+                  </span>
+                ),
               hideOnMobile: true,
             },
           ]}

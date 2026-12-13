@@ -2,7 +2,7 @@ import "server-only";
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatDateTime, formatPeriod } from "../dates";
 import { formatRupiah, terbilang } from "../money";
-import { PAYMENT_METHOD_LABEL } from "../labels";
+import { PAYMENT_METHOD_LABEL, receiptPurpose } from "../labels";
 import { formatPhone } from "../whatsapp";
 import type { ReceiptData } from "../services/payments";
 
@@ -41,7 +41,10 @@ export async function renderReceiptPdf(data: ReceiptData, settings: Settings, tz
     ["Tanggal bayar", formatDateTime(data.paidAt, tz)],
     ["Diterima dari", data.tenant.fullName],
     ["Kamar", data.invoice.room.number],
-    ["Untuk pembayaran", `Sewa kos periode ${formatPeriod(data.invoice.period)} (${data.invoice.number})`],
+    [
+      "Untuk pembayaran",
+      receiptPurpose({ isDownPayment: data.isDownPayment, periodLabel: formatPeriod(data.invoice.period), invoiceNumber: data.invoice.number }),
+    ],
     ["Cara pembayaran", PAYMENT_METHOD_LABEL[data.method]],
   ];
   const doc = (
@@ -60,7 +63,9 @@ export async function renderReceiptPdf(data: ReceiptData, settings: Settings, tz
           </View>
           <View>
             <Text style={s.title}>KWITANSI</Text>
-            <Text style={[s.small, { textAlign: "right" }]}>Bukti Pembayaran Sewa Kos</Text>
+            <Text style={[s.small, { textAlign: "right" }]}>
+              {data.isDownPayment ? "Bukti Pembayaran DP / Uang Muka" : "Bukti Pembayaran Sewa Kos"}
+            </Text>
           </View>
         </View>
 

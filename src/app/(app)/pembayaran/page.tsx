@@ -21,6 +21,7 @@ import {
   Pagination,
   ResponsiveTable,
   StatusPill,
+  DpPill
 } from "@/components/app/ui-bits";
 
 export const metadata: Metadata = { title: "Pembayaran" };
@@ -128,7 +129,10 @@ export default async function PaymentsPage(props: PageProps<"/pembayaran">) {
                   {p.receiptNumber} <StatusPill tone="danger">Dibatalkan</StatusPill>
                 </span>
               ) : (
-                p.receiptNumber
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {p.receiptNumber}
+                  {p.isDownPayment && <DpPill />}
+                </span>
               ),
           },
         ]}

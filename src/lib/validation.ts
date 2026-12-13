@@ -59,7 +59,21 @@ export const roomSchema = z.object({
 });
 export type RoomInput = z.infer<typeof roomSchema>;
 
+const paidTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid");
+
 // ---------- Penghuni ----------
+// DP / uang muka yang sudah diterima sebelum penghuni masuk. Dicatat sebagai pembayaran
+// pada tagihan bulan pertama, dengan tanggal bayar = tanggal DP diterima.
+export const downPaymentSchema = z.object({
+  amount: positiveMoney("Jumlah DP"),
+  method: paymentMethod,
+  paidDate: dateISO("Tanggal DP diterima"),
+  paidTime,
+  notes: text(500),
+  idempotencyKey,
+});
+export type DownPaymentInput = z.infer<typeof downPaymentSchema>;
+
 export const tenantCreateSchema = z.object({
   fullName: requiredText("Nama lengkap", 120),
   phone,
@@ -71,10 +85,16 @@ export const tenantCreateSchema = z.object({
   emergencyContactName: text(120),
   emergencyContactPhone: optionalPhone,
   notes: text(1000),
+  downPayment: downPaymentSchema.nullable().optional(),
 });
 export type TenantCreateInput = z.infer<typeof tenantCreateSchema>;
 
-export const tenantUpdateSchema = tenantCreateSchema.omit({ roomId: true, moveInDate: true, monthlyRent: true });
+export const tenantUpdateSchema = tenantCreateSchema.omit({
+  roomId: true,
+  moveInDate: true,
+  monthlyRent: true,
+  downPayment: true,
+});
 export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>;
 
 export const rentChangeSchema = z.object({
@@ -130,8 +150,9 @@ export const paymentSchema = z.object({
   amount: positiveMoney("Jumlah uang diterima"),
   method: paymentMethod,
   paidDate: dateISO("Tanggal bayar"),
-  paidTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid"),
+  paidTime,
   notes: text(500),
+  isDownPayment: z.boolean().optional(),
   idempotencyKey,
 });
 export type PaymentInput = z.infer<typeof paymentSchema>;

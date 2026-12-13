@@ -21,6 +21,7 @@ import {
   Section,
   StatusPill,
   TenantStatusBadge,
+  DpPill
 } from "@/components/app/ui-bits";
 import { ConfirmAction } from "@/components/app/confirm-action";
 import { WhatsAppButton } from "@/components/app/whatsapp-button";
@@ -241,7 +242,10 @@ export default async function TenantDetailPage(props: PageProps<"/penghuni/[id]"
                 p.kind === "PEMBATALAN" ? (
                   <StatusPill tone="neutral">Pembatalan</StatusPill>
                 ) : (
-                  p.receiptNumber
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {p.receiptNumber}
+                    {p.isDownPayment && <DpPill />}
+                  </span>
                 ),
             },
           ]}

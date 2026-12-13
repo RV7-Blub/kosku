@@ -36,6 +36,19 @@ export const PAYMENT_KIND_LABEL = {
   PEMBATALAN: "Pembatalan",
 } as const;
 
+/** Isi baris "Untuk pembayaran" di kwitansi. */
+export function receiptPurpose(p: { isDownPayment: boolean; periodLabel: string; invoiceNumber: string }) {
+  return p.isDownPayment
+    ? `DP / uang muka sewa kos periode ${p.periodLabel} (${p.invoiceNumber})`
+    : `Sewa kos periode ${p.periodLabel} (${p.invoiceNumber})`;
+}
+
+/** Label jenis transaksi untuk tabel & laporan: DP ditampilkan terpisah dari pembayaran biasa. */
+export function paymentKindLabel(p: { kind: keyof typeof PAYMENT_KIND_LABEL; isDownPayment?: boolean | null }) {
+  if (p.kind === "PEMBATALAN") return p.isDownPayment ? "Pembatalan DP" : "Pembatalan";
+  return p.isDownPayment ? "DP / uang muka" : "Pembayaran";
+}
+
 export const EXPENSE_CATEGORY_LABEL = {
   LISTRIK: "Listrik",
   AIR: "Air",

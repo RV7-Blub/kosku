@@ -370,3 +370,90 @@ describe("Penghuni keluar", () => {
     await createTenant(db, tenantInput(room.id, { fullName: "Penghuni Baru", moveInDate: "2026-12-21" }), actor);
   });
 });
+
+describe("DP / uang muka sebelum masuk", () => {
+  const dp = (over: Record<string, unknown> = {}) => ({
+    amount: 500_000,
+    method: "TRANSFER" as const,
+    paidDate: "2026-11-20",
+    paidTime: "14:00",
+    notes: "transfer BCA",
+    idempotencyKey: key("dp"),
+    ...over,
+  });
+
+  it("DP November untuk penghuni yang masuk Desember: tagihan Desember dibuat, DP masuk laporan November", async () => {
+    const room = await createRoom(db, roomInput("101"), actor);
+    const tenant = await createTenant(
+      db,
+      tenantInput(room.id, { moveInDate: "2026-12-01", downPayment: dp() }),
+      actor,
+      TZ,
+    );
+    expect(tenant.downPaymentId).not.toBeNull();
+
+    const invoices = await db.invoice.findMany({ where: { tenantId: tenant.id } });
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0].period).toBe("2026-12");
+    expect(invoices[0].amountPaid).toBe(500_000);
+    expect(invoices[0].status).toBe("SEBAGIAN");
+    expect(fromDbDate(invoices[0].dueDate)).toBe("2026-12-10"); // tanggal jatuh tempo penghuni (10) ≥ tanggal masuk
+
+
+    const payment = await db.payment.findUniqueOrThrow({ where: { id: tenant.downPaymentId! } });
+    expect(payment.isDownPayment).toBe(true);
+    expect(payment.receiptNumber).toMatch(/^KW\/202611\//);
+    expect(payment.balanceAfter).toBe(1_000_000);
+
+    expect(await sumIncome(db, "2026-11-01", "2026-11-30", TZ)).toBe(500_000);
+    expect(await sumIncome(db, "2026-12-01", "2026-12-31", TZ)).toBe(0);
+
+    // Tagihan bulanan Desember tidak dibuat dua kali; pelunasan dicatat di tagihan yang sama.
+    const gen = await generateMonthlyInvoices(db, "2026-12", actor, TODAY);
+    expect(gen.created).toHaveLength(0);
+    await recordPayment(db, pay(invoices[0].id, 1_000_000), actor, TZ);
+    const after = await db.invoice.findUniqueOrThrow({ where: { id: invoices[0].id } });
+    expect(after.status).toBe("LUNAS");
+    expect(await sumIncome(db, "2026-12-01", "2026-12-31", TZ)).toBe(1_000_000);
+
+    const logs = await db.activityLog.findMany({ where: { action: "PAYMENT_CREATE" } });
+    expect(logs.some((l) => l.description.includes("DP / uang muka"))).toBe(true);
+  });
+
+  it("jatuh tempo bulan pertama tidak sebelum tanggal masuk; pembatalan DP tetap tertandai DP", async () => {
+    const room = await createRoom(db, roomInput("102"), actor);
+    const t = await createTenant(db, tenantInput(room.id, { moveInDate: "2026-12-15", downPayment: dp() }), actor, TZ);
+    const inv = await db.invoice.findFirstOrThrow({ where: { tenantId: t.id } });
+    expect(fromDbDate(inv.dueDate)).toBe("2026-12-15"); // jatuh tempo tgl 10 digeser ke tanggal masuk
+    expect(displayInvoiceStatus(inv, "2026-12-13")).toBe("SEBAGIAN"); // bukan "Terlambat" sebelum masuk
+
+    const rev = await reversePayment(db, { paymentId: t.downPaymentId!, reason: "tes pembatalan DP", idempotencyKey: key("rev") }, actor, TZ);
+    const r = await db.payment.findUniqueOrThrow({ where: { id: rev.paymentId } });
+    expect(r.isDownPayment).toBe(true);
+    const after = await db.invoice.findUniqueOrThrow({ where: { id: inv.id } });
+    expect(after.status).toBe("BELUM_DIBAYAR");
+  });
+
+  it("DP ditolak bila setelah tanggal masuk atau melebihi sewa bulan pertama, dan penghuni tidak ikut tersimpan", async () => {
+    const room = await createRoom(db, roomInput("101"), actor);
+    await expect(
+      createTenant(db, tenantInput(room.id, { moveInDate: "2026-12-01", downPayment: dp({ paidDate: "2026-12-02" }) }), actor, TZ),
+    ).rejects.toThrow(/setelah tanggal masuk/);
+    await expect(
+      createTenant(db, tenantInput(room.id, { moveInDate: "2026-12-01", downPayment: dp({ amount: 2_000_000 }) }), actor, TZ),
+    ).rejects.toThrow(/melebihi sewa bulan pertama/);
+    expect(await db.tenant.count()).toBe(0);
+    expect(await db.payment.count()).toBe(0);
+  });
+
+  it("pembayaran biasa bisa ditandai DP, dan pembatalannya tetap tertandai DP", async () => {
+    const { invoice } = await setupTenantWithInvoice();
+    const res = await recordPayment(db, pay(invoice.id, 300_000, { isDownPayment: true, paidDate: "2026-11-25" }), actor, TZ);
+    const p = await db.payment.findUniqueOrThrow({ where: { id: res.paymentId } });
+    expect(p.isDownPayment).toBe(true);
+    const rev = await reversePayment(db, { paymentId: p.id, reason: "salah catat", idempotencyKey: key("rev") }, actor, TZ);
+    const r = await db.payment.findUniqueOrThrow({ where: { id: rev.paymentId } });
+    expect(r.kind).toBe("PEMBATALAN");
+    expect(r.isDownPayment).toBe(true);
+  });
+});

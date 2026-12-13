@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getPageContext } from "@/lib/page-context";
 import { int } from "@/lib/params";
+import { instantToTime } from "@/lib/dates";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/app/ui-bits";
@@ -11,7 +12,7 @@ import { TenantCreateForm } from "../tenant-form";
 export const metadata: Metadata = { title: "Tambah Penghuni" };
 
 export default async function NewTenantPage(props: PageProps<"/penghuni/baru">) {
-  const { settings, today } = await getPageContext();
+  const { settings, today, tz } = await getPageContext();
   const sp = await props.searchParams;
   const rooms = await prisma.room.findMany({
     where: { status: "KOSONG", occupancies: { none: { endDate: null } } },
@@ -34,7 +35,7 @@ export default async function NewTenantPage(props: PageProps<"/penghuni/baru">) 
               }
             />
           ) : (
-            <TenantCreateForm rooms={rooms} defaultRoomId={int(sp, "kamar")} defaultDueDay={settings.defaultDueDay} today={today} />
+            <TenantCreateForm rooms={rooms} defaultRoomId={int(sp, "kamar")} defaultDueDay={settings.defaultDueDay} today={today} nowTime={instantToTime(new Date(), tz)} />
           )}
         </CardContent>
       </Card>

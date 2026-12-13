@@ -1,15 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, FormActions, MoneyInput, handleResult } from "@/components/app/form-bits";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FormActions, MoneyInput, handleResult, newIdempotencyKey } from "@/components/app/form-bits";
 import { NativeSelect } from "@/components/app/ui-bits";
 import { formatRupiah } from "@/lib/money";
+import { formatPeriod, periodOf } from "@/lib/dates";
+import { PAYMENT_METHOD_LABEL } from "@/lib/labels";
 import {
   tenantCreateSchema,
   tenantUpdateSchema,
@@ -75,14 +78,18 @@ export function TenantCreateForm({
   defaultRoomId,
   defaultDueDay,
   today,
+  nowTime,
 }: {
   rooms: RoomOption[];
   defaultRoomId?: number;
   defaultDueDay: number;
   today: string;
+  nowTime: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  // Kunci unik DP per pengisian form: klik ganda tidak mencatat DP dua kali.
+  const [dpKey] = useState(() => newIdempotencyKey());
   const initialRoom = rooms.find((r) => r.id === defaultRoomId);
   const form = useForm<TenantCreateInput>({
     resolver: zodResolver(tenantCreateSchema),
@@ -97,9 +104,30 @@ export function TenantCreateForm({
       emergencyContactName: "",
       emergencyContactPhone: "",
       notes: "",
+      downPayment: null,
     },
   });
   const { errors } = form.formState;
+  const withDp = !!useWatch({ control: form.control, name: "downPayment" });
+  const moveInDate = useWatch({ control: form.control, name: "moveInDate" });
+  const monthlyRent = useWatch({ control: form.control, name: "monthlyRent" });
+  const dpErrors = errors.downPayment;
+
+  const toggleDp = (on: boolean) =>
+    form.setValue(
+      "downPayment",
+      on
+        ? {
+            amount: undefined as unknown as number,
+            method: "TRANSFER",
+            paidDate: today,
+            paidTime: nowTime,
+            notes: "",
+            idempotencyKey: dpKey,
+          }
+        : null,
+      { shouldValidate: false },
+    );
 
   const onSubmit = form.handleSubmit((values) =>
     start(async () => {
@@ -155,6 +183,59 @@ export function TenantCreateForm({
       <Field label="Catatan" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} {...form.register("notes")} />
       </Field>
+
+      <section className="flex flex-col gap-4 rounded-xl border p-4">
+        <label className="flex cursor-pointer items-start gap-3 text-base">
+          <Checkbox className="mt-1" checked={withDp} onCheckedChange={(c) => toggleDp(c === true)} />
+          <span>
+            <span className="font-semibold">Penghuni sudah membayar DP / uang muka</span>
+            <span className="block text-sm text-muted-foreground">
+              DP dicatat sebagai pembayaran tagihan bulan pertama
+              {moveInDate && /^\d{4}-\d{2}/.test(moveInDate) ? ` (${formatPeriod(periodOf(moveInDate))})` : ""}, dengan
+              tanggal bayar sesuai tanggal DP diterima, jadi masuk laporan bulan DP diterima. Bukan uang jaminan: untuk uang
+              jaminan pakai kolom Deposit di atas.
+            </span>
+          </span>
+        </label>
+        {withDp && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Jumlah DP"
+              htmlFor="dpAmount"
+              error={dpErrors?.amount?.message}
+              required
+              hint={Number(monthlyRent) > 0 ? `Maksimal sewa bulan pertama (${formatRupiah(Number(monthlyRent))}).` : undefined}
+            >
+              <Controller
+                control={form.control}
+                name="downPayment.amount"
+                render={({ field }) => (
+                  <MoneyInput id="dpAmount" value={field.value} onChange={(v) => field.onChange(v ?? NaN)} invalid={!!dpErrors?.amount} />
+                )}
+              />
+            </Field>
+            <Field label="Cara pembayaran DP" htmlFor="dpMethod" error={dpErrors?.method?.message} required>
+              <NativeSelect id="dpMethod" {...form.register("downPayment.method")}>
+                {Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field label="Tanggal DP diterima" htmlFor="dpDate" error={dpErrors?.paidDate?.message} required hint="Tidak boleh setelah tanggal masuk.">
+              <Input id="dpDate" type="date" max={today} {...form.register("downPayment.paidDate")} />
+            </Field>
+            <Field label="Jam DP diterima" htmlFor="dpTime" error={dpErrors?.paidTime?.message} required>
+              <Input id="dpTime" type="time" {...form.register("downPayment.paidTime")} />
+            </Field>
+            <Field label="Catatan DP" htmlFor="dpNotes" error={dpErrors?.notes?.message} className="sm:col-span-2">
+              <Input id="dpNotes" {...form.register("downPayment.notes")} placeholder="Contoh: transfer BCA a.n. orang tua" />
+            </Field>
+          </div>
+        )}
+      </section>
+
       <FormActions>
         <Button type="button" variant="outline" size="lg" onClick={() => router.back()} disabled={pending}>
           Batal

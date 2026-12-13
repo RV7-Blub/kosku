@@ -1,7 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { formatDate, formatPeriod, fromDbDate, instantToDateISO, instantToTime } from "../dates";
-import { EXPENSE_CATEGORY_LABEL, INVOICE_STATUS_LABEL, PAYMENT_METHOD_LABEL, ROOM_STATUS_LABEL, type ExpenseCategoryValue } from "../labels";
+import { EXPENSE_CATEGORY_LABEL, INVOICE_STATUS_LABEL, PAYMENT_METHOD_LABEL, paymentKindLabel, ROOM_STATUS_LABEL, type ExpenseCategoryValue } from "../labels";
 import type { Report } from "../services/reports";
 
 const RUPIAH = '"Rp"#,##0;[Red]-"Rp"#,##0';
@@ -70,7 +70,7 @@ export async function renderReportXlsx(r: Report, kosName: string, tz: string) {
       t: instantToTime(p.paidAt, tz),
       trx: p.transactionNumber,
       kw: p.receiptNumber ?? "",
-      kind: p.kind === "PEMBATALAN" ? "Pembatalan" : "Pembayaran",
+      kind: paymentKindLabel(p),
       name: p.tenant.fullName,
       room: p.invoice.room.number,
       p: formatPeriod(p.invoice.period),

@@ -20,10 +20,13 @@ import type {
 } from "@/lib/validation";
 
 export async function createTenantAction(input: TenantCreateInput) {
-  return runAction(async ({ actor }) => {
-    const t = await createTenant(prisma, input, actor);
-    return { id: t.id };
-  }, { message: "Penghuni berhasil ditambahkan." });
+  return runAction(
+    async ({ actor, tz }) => {
+      const t = await createTenant(prisma, input, actor, tz);
+      return { id: t.id, downPaymentId: t.downPaymentId };
+    },
+    { message: input?.downPayment ? "Penghuni ditambahkan dan DP dicatat." : "Penghuni berhasil ditambahkan." },
+  );
 }
 
 export async function updateTenantAction(id: number, input: TenantUpdateInput) {
